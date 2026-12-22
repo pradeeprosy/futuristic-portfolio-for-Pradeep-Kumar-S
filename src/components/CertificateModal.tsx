@@ -29,7 +29,9 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
   onShowToast,
 }) => {
   const [copiedId, setCopiedId] = useState(false);
-  const [viewMode, setViewMode] = useState<'image' | 'pdf'>('image');
+  const [viewMode, setViewMode] = useState<'image' | 'pdf'>(
+    certificate?.fileType === 'pdf' && !certificate?.previewUrl ? 'pdf' : 'image'
+  );
 
   useEffect(() => {
     if (!certificate) return;
@@ -111,8 +113,8 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
           </div>
         </div>
 
-        {/* Toggle between Image Preview and Embedded PDF (for PDF certificates) */}
-        {certificate.fileType === 'pdf' && (
+        {/* Toggle between Image Preview and Embedded PDF (for PDF certificates with preview image) */}
+        {certificate.fileType === 'pdf' && certificate.previewUrl && (
           <div className="flex items-center gap-2 mb-3">
             <button
               onClick={() => {

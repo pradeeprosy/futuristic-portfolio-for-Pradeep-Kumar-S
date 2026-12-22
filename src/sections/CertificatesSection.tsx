@@ -11,6 +11,7 @@ import {
   Trophy,
   BookOpen,
   HeartHandshake,
+  FileText,
 } from 'lucide-react';
 import { certificatesData } from '../data/certificates';
 import type { CertificateCategory, CertificateItem } from '../types';
@@ -179,12 +180,26 @@ export const CertificatesSection: React.FC<CertificatesSectionProps> = ({ onShow
                 aria-label={`Inspect ${cert.title} certificate`}
               >
                 <div className="w-full h-full flex items-center justify-center p-3 bg-[radial-gradient(circle_at_center,rgba(255,184,0,0.08),transparent_72%)]">
-                  <img
-                    src={cert.previewUrl}
-                    alt={`${cert.title} certificate`}
-                    loading="lazy"
-                    className="w-full h-full object-contain rounded-lg transition-transform duration-500 group-hover:scale-[1.03] shadow-lg"
-                  />
+                  {cert.previewUrl ? (
+                    <img
+                      src={cert.previewUrl}
+                      alt={`${cert.title} certificate`}
+                      loading="lazy"
+                      className="w-full h-full object-contain rounded-lg transition-transform duration-500 group-hover:scale-[1.03] shadow-lg"
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center justify-center text-center px-4 gap-2">
+                      <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-400">
+                        <FileText className="w-7 h-7" />
+                      </div>
+                      <span className="text-xs font-mono text-amber-300 font-semibold uppercase tracking-wider">
+                        PDF Certificate
+                      </span>
+                      <span className="text-[11px] text-slate-400 line-clamp-2 max-w-[200px]">
+                        {cert.title}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Featured Ribbon Badge */}

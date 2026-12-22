@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUp, Mail, Sparkles } from 'lucide-react';
+import { ArrowUp, Mail, Sparkles, Lock } from 'lucide-react';
 import { GithubIcon, LinkedinIcon } from './SocialIcons';
 import { profileData } from '../data/profile';
 import { soundFx } from '../utils/soundEffects';
@@ -64,6 +64,14 @@ export const Footer: React.FC<FooterProps> = ({ onOpenTerminal, onOpenAiAssistan
             >
               $ terminal
             </button>
+            <a
+              href="#/admin"
+              className="inline-flex items-center gap-1 text-slate-500 hover:text-amber-400 transition-colors font-mono"
+              title="Open Portfolio Studio (add/edit projects & certificates)"
+            >
+              <Lock className="w-3 h-3" />
+              <span>Manage</span>
+            </a>
           </div>
 
           {/* Social Icons & Back-to-Top */}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { useTheme } from './hooks/useTheme';
 import { BackgroundAtmosphere } from './components/BackgroundAtmosphere';
 import { Navbar } from './components/Navbar';
@@ -16,6 +16,10 @@ import { EasterEggTerminal } from './components/EasterEggTerminal';
 import { ToastNotification } from './components/ToastNotification';
 import { NotFoundPage } from './components/NotFoundPage';
 
+const AdminStudioPage = lazy(() =>
+  import('./pages/AdminStudioPage').then((m) => ({ default: m.AdminStudioPage }))
+);
+
 export function App() {
   const { theme, toggleTheme } = useTheme();
 
@@ -25,6 +29,7 @@ export function App() {
   const [isTerminalOpen, setIsTerminalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [show404, setShow404] = useState(false);
+  const [showAdmin, setShowAdmin] = useState(false);
 
   // Keyboard shortcut listener: Ctrl + ` (backtick) triggers Easter Egg terminal
   useEffect(() => {
@@ -38,18 +43,25 @@ export function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Listen for hash route changes (e.g., #/404)
+  // Listen for hash/path route changes (e.g., #/404, #/admin, /admin)
   useEffect(() => {
-    const checkHash = () => {
-      if (window.location.hash === '#/404' || window.location.pathname === '/404') {
+    const checkRoute = () => {
+      const hash = window.location.hash;
+      const pathname = window.location.pathname;
+      if (hash === '#/admin' || pathname === '/admin') {
+        setShowAdmin(true);
+        setShow404(false);
+      } else if (hash === '#/404' || pathname === '/404') {
         setShow404(true);
+        setShowAdmin(false);
       } else {
         setShow404(false);
+        setShowAdmin(false);
       }
     };
-    checkHash();
-    window.addEventListener('hashchange', checkHash);
-    return () => window.removeEventListener('hashchange', checkHash);
+    checkRoute();
+    window.addEventListener('hashchange', checkRoute);
+    return () => window.removeEventListener('hashchange', checkRoute);
   }, []);
 
   const handleShowToast = (msg: string) => {
@@ -62,6 +74,37 @@ export function App() {
       contactElem.scrollIntoView({ behavior: 'smooth' });
     }
   };
+
+  if (showAdmin) {
+    return (
+      <div className="relative min-h-screen bg-[#040508] text-slate-100 overflow-x-hidden">
+        <BackgroundAtmosphere />
+        <Suspense
+          fallback={
+            <div className="relative z-10 min-h-screen flex items-center justify-center text-xs font-mono text-amber-400">
+              Loading Portfolio Studio...
+            </div>
+          }
+        >
+          <AdminStudioPage
+            onReturnHome={() => {
+              if (window.location.pathname === '/admin') {
+                window.history.pushState({}, '', '/');
+              } else {
+                window.location.hash = '';
+              }
+              setShowAdmin(false);
+            }}
+            onShowToast={handleShowToast}
+          />
+        </Suspense>
+        <ToastNotification
+          message={toastMessage}
+          onClose={() => setToastMessage(null)}
+        />
+      </div>
+    );
+  }
 
   if (show404) {
     return (
