@@ -7,6 +7,7 @@ import { AboutSection } from './sections/AboutSection';
 import { SkillsSection } from './sections/SkillsSection';
 import { ProjectsSection } from './sections/ProjectsSection';
 import { EducationSection } from './sections/EducationSection';
+import { CertificatesSection } from './sections/CertificatesSection';
 import { ContactSection } from './sections/ContactSection';
 import { Footer } from './components/Footer';
 import { AiAssistant } from './components/AiAssistant';
@@ -101,6 +102,7 @@ export function App() {
         <SkillsSection />
         <ProjectsSection onOpenContact={handleOpenContact} />
         <EducationSection />
+        <CertificatesSection onShowToast={handleShowToast} />
         <ContactSection onShowToast={handleShowToast} />
       </main>
 

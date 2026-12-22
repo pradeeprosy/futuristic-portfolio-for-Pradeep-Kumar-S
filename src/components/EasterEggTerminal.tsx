@@ -4,6 +4,7 @@ import confetti from 'canvas-confetti';
 import { profileData } from '../data/profile';
 import { projectsData } from '../data/projects';
 import { skillsData } from '../data/skills';
+import { certificatesData } from '../data/certificates';
 import { soundFx } from '../utils/soundEffects';
 
 interface EasterEggTerminalProps {
@@ -47,6 +48,7 @@ export const EasterEggTerminal: React.FC<EasterEggTerminalProps> = ({ isOpen, on
           `  rosy        - Unveil the Rosy crown signature lore 👑\n` +
           `  crown       - Ignite radiant golden embers & chime\n` +
           `  skills      - List verified technical competencies\n` +
+          `  certs       - List verified certificates & credentials (${certificatesData.length})\n` +
           `  projects    - List candidate engineering projects\n` +
           `  dubai       - Show career relocation & employment aspirations\n` +
           `  contact     - Display verified communication endpoints\n` +
@@ -73,6 +75,16 @@ export const EasterEggTerminal: React.FC<EasterEggTerminalProps> = ({ isOpen, on
       case 'skills':
         output = skillsData
           .map((g) => `[${g.categoryName}]\n  ${g.skills.map((s) => `${s.name} (${s.level})`).join(', ')}`)
+          .join('\n\n');
+        break;
+
+      case 'certs':
+      case 'certificates':
+        output = certificatesData
+          .map(
+            (c) =>
+              `• ${c.title} [${c.category} | ${c.dateLabel}]\n  Issuer: ${c.issuer}${c.credentialId ? ` | ID: ${c.credentialId}` : ''}`
+          )
           .join('\n\n');
         break;
 

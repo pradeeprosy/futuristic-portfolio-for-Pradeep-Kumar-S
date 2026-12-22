@@ -1,6 +1,7 @@
 import { profileData } from '../data/profile';
 import { projectsData } from '../data/projects';
 import { skillsData } from '../data/skills';
+import { certificatesData } from '../data/certificates';
 
 /**
  * Intelligent client-side response generator backed directly
@@ -44,7 +45,7 @@ export async function getAiAssistantResponse(query: string): Promise<string> {
     return (
       `**${profileData.fullName}** (known professionally and creatively as **${profileData.preferredName}** 👑) is a dedicated **${profileData.education.degree} in ${profileData.education.field}** student.\n\n` +
       `He blends engineering foundations with high-impact creative development. The "ROSY" crown emblem symbolizes his drive for excellence, resilience, and personal creative branding.\n\n` +
-      `He is currently pursuing his degree (expected 2026) and seeking software engineering roles in India and international tech hubs like Dubai.`
+      `He is currently pursuing his degree (${profileData.education.period}) and seeking software engineering roles in India and international tech hubs like Dubai.`
     );
   }
 
@@ -172,6 +173,37 @@ export async function getAiAssistantResponse(query: string): Promise<string> {
     );
   }
 
+  // 6.5. Certificates / Internships / Hackathons
+  if (
+    normalized.includes('certif') ||
+    normalized.includes('credential') ||
+    normalized.includes('intern') ||
+    normalized.includes('hackathon') ||
+    normalized.includes('datathon') ||
+    normalized.includes('bootcamp') ||
+    normalized.includes('boot camp') ||
+    normalized.includes('iot') ||
+    normalized.includes('quantum') ||
+    normalized.includes('ibm') ||
+    normalized.includes('sustainverse') ||
+    normalized.includes('c-dac') ||
+    normalized.includes('cdac') ||
+    normalized.includes('achievement')
+  ) {
+    const certLines = certificatesData
+      .map(
+        (c) =>
+          `• **${c.title}** (${c.category} — ${c.dateLabel})\n  Issued by ${c.issuer}${c.credentialId ? ` • ID: ${c.credentialId}` : ''}`
+      )
+      .join('\n\n');
+
+    return (
+      `Here are **Pradeep's ${certificatesData.length} verified certificates & credentials**:\n\n` +
+      certLines +
+      `\n\nScroll to the **Certificates & Achievements** section to inspect or download each original document.`
+    );
+  }
+
   // 7. Education
   if (
     normalized.includes('education') ||
@@ -195,6 +227,7 @@ export async function getAiAssistantResponse(query: string): Promise<string> {
     `I am **Pradeep's verified AI portfolio assistant**. I can answer questions about:\n\n` +
     `• Pradeep (Rosy 👑)'s background & education\n` +
     `• Verified technical skills in Python, Java, React, FastAPI, etc.\n` +
+    `• ${certificatesData.length} verified certificates (including CRAII Quantum/AI internship, C-DAC IoT boot camp, IBM Z Datathon & SUSTAINVERSE 2K26)\n` +
     `• Projects like QuotaGuard, AI College Chatbot, and Food Ordering\n` +
     `• Career goals & availability for opportunities (including Dubai & India)\n` +
     `• Contact methods & resume information\n\n` +
@@ -204,8 +237,8 @@ export async function getAiAssistantResponse(query: string): Promise<string> {
 
 export const defaultAssistantSuggestions = [
   "Who is Pradeep (Rosy)?",
+  "Show me his certificates",
   "What projects has he built?",
   "Which technologies does he use?",
   "What are his career goals in Dubai?",
-  "How can I contact him?"
 ];

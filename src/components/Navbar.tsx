@@ -49,10 +49,11 @@ export const Navbar: React.FC<NavbarProps> = ({
     { label: 'Skills', href: '#skills', id: 'skills' },
     { label: 'Projects', href: '#projects', id: 'projects' },
     { label: 'Education', href: '#education', id: 'education' },
+    { label: 'Certificates', href: '#certificates', id: 'certificates' },
     { label: 'Contact', href: '#contact', id: 'contact' },
   ];
 
-  const activeSection = useScrollSpy(['hero', 'about', 'skills', 'projects', 'education', 'contact']);
+  const activeSection = useScrollSpy(['hero', 'about', 'skills', 'projects', 'education', 'certificates', 'contact']);
 
   useEffect(() => {
     const handleScroll = () => {

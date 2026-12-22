@@ -171,7 +171,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ onShowToast }) =
         <div className="flex flex-col items-center text-center space-y-3 mb-16">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono text-amber-500 dark:text-amber-400 border border-amber-500/20 bg-amber-950/20">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>05 // INITIATE TRANSMISSION</span>
+            <span>06 // INITIATE TRANSMISSION</span>
           </div>
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
             Get In <span className="bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-500 bg-clip-text text-transparent">Touch</span>

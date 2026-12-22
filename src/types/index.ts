@@ -84,3 +84,31 @@ export interface ChatMessage {
   timestamp: string;
   suggestions?: string[];
 }
+
+export type CertificateCategory =
+  | 'All'
+  | 'Internships'
+  | 'Hackathons'
+  | 'Technical & Courses'
+  | 'Social Impact';
+
+export interface CertificateItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  category: Exclude<CertificateCategory, 'All'>;
+  credentialType: string;
+  issuer: string;
+  partner?: string;
+  recipientName: string;
+  dateLabel: string;
+  eventPeriod: string;
+  issuedOn?: string;
+  credentialId?: string;
+  description: string;
+  tags: string[];
+  fileUrl: string;
+  previewUrl: string;
+  fileType: 'pdf' | 'image';
+  featured?: boolean;
+}

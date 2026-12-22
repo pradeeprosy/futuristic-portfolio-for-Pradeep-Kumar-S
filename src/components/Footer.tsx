@@ -43,6 +43,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenTerminal, onOpenAiAssistan
             <a href="#skills" className="hover:text-amber-400 transition-colors">Skills</a>
             <a href="#projects" className="hover:text-amber-400 transition-colors">Projects</a>
             <a href="#education" className="hover:text-amber-400 transition-colors">Education</a>
+            <a href="#certificates" className="hover:text-amber-400 transition-colors">Certificates</a>
             <a href="#contact" className="hover:text-amber-400 transition-colors">Contact</a>
             <button 
               onClick={() => {
