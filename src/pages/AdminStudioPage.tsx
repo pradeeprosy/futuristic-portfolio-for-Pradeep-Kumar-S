@@ -1,15 +1,12 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   ArrowLeft,
   Award,
   CheckCircle2,
   Download,
   ExternalLink,
-  Eye,
-  EyeOff,
   FileText,
   FolderGit2,
-  KeyRound,
   Lock,
   LogOut,
   Pencil,
@@ -36,19 +33,25 @@ import { certificatesData } from '../data/certificates';
 import { profileData } from '../data/profile';
 import {
   DEFAULT_REPO_CONFIG,
-  clearSavedToken,
   commitFilesAtomically,
   downloadTextFile,
   fetchRepoJsonFile,
   fileToBase64,
-  getSavedToken,
-  saveToken,
   slugifyId,
   verifyGithubToken,
   type CommitFileEntry,
   type PublishResult,
 } from '../utils/githubPublisher';
+import {
+  clearSavedVault,
+  clearSessionToken,
+  getSavedVault,
+  getSessionToken,
+} from '../utils/adminAuth';
+import { AdminLoginGate } from '../components/AdminLoginGate';
 import { soundFx } from '../utils/soundEffects';
+
+const IDLE_LOCK_MS = 30 * 60 * 1000; // 30 minutes
 
 interface AdminStudioPageProps {
   onReturnHome: () => void;
@@ -154,13 +157,12 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<StudioTab>('projects');
 
-  // GitHub auth state
-  const [tokenInput, setTokenInput] = useState(() => getSavedToken());
+  // Auth session state (strictly required before showing studio)
   const [connectedToken, setConnectedToken] = useState('');
   const [connectedUser, setConnectedUser] = useState('');
-  const [showToken, setShowToken] = useState(false);
+  const [adminUsername, setAdminUsername] = useState('');
   const [isConnecting, setIsConnecting] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [isRestoringSession, setIsRestoringSession] = useState(() => Boolean(getSessionToken()));
 
   // Publishing state
   const [isPublishing, setIsPublishing] = useState(false);
@@ -200,36 +202,87 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
 
   const isConnected = Boolean(connectedToken);
 
-  // ---- GitHub Connect & Sync ----
-  const handleConnect = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    setAuthError(null);
+  const loadLiveRepoData = useCallback(async (token: string) => {
+    const [liveProjects, liveCerts] = await Promise.all([
+      fetchRepoJsonFile<ProjectItem[]>(token, 'src/data/projects.json', DEFAULT_REPO_CONFIG),
+      fetchRepoJsonFile<CertificateItem[]>(
+        token,
+        'src/data/certificates.json',
+        DEFAULT_REPO_CONFIG
+      ),
+    ]);
+    setProjects(liveProjects);
+    setCertificates(liveCerts);
+    setProjectsDirty(false);
+    setCertsDirty(false);
+    setStagedCertFiles({});
+  }, []);
+
+  // Restore active tab session if user already logged in during this tab
+  useEffect(() => {
+    const sessionTok = getSessionToken();
+    if (!sessionTok) return;
+    let active = true;
+    (async () => {
+      try {
+        const info = await verifyGithubToken(sessionTok, DEFAULT_REPO_CONFIG);
+        if (!active) return;
+        setConnectedToken(sessionTok);
+        setConnectedUser(info.login);
+        setAdminUsername(getSavedVault()?.username || info.login);
+        await loadLiveRepoData(sessionTok);
+      } catch {
+        clearSessionToken();
+      } finally {
+        if (active) setIsRestoringSession(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [loadLiveRepoData]);
+
+  const handleLockSession = useCallback(() => {
+    clearSessionToken();
+    setConnectedToken('');
+    setConnectedUser('');
+    setLastPublish(null);
     setPublishError(null);
+    onShowToast('Admin session locked.');
+  }, [onShowToast]);
+
+  // Auto-lock after 30 min inactivity while authenticated
+  useEffect(() => {
+    if (!isConnected) return;
+    let timeoutId = window.setTimeout(() => {
+      handleLockSession();
+    }, IDLE_LOCK_MS);
+
+    const resetTimer = () => {
+      window.clearTimeout(timeoutId);
+      timeoutId = window.setTimeout(() => {
+        handleLockSession();
+      }, IDLE_LOCK_MS);
+    };
+
+    const events = ['mousedown', 'keydown', 'scroll', 'touchstart'];
+    events.forEach((ev) => window.addEventListener(ev, resetTimer, { passive: true }));
+    return () => {
+      window.clearTimeout(timeoutId);
+      events.forEach((ev) => window.removeEventListener(ev, resetTimer));
+    };
+  }, [isConnected, handleLockSession]);
+
+  const handleAuthenticated = async (token: string, githubLogin: string, userLabel: string) => {
+    setConnectedToken(token);
+    setConnectedUser(githubLogin);
+    setAdminUsername(userLabel);
     setIsConnecting(true);
     try {
-      const info = await verifyGithubToken(tokenInput, DEFAULT_REPO_CONFIG);
-      saveToken(tokenInput);
-      setConnectedToken(tokenInput.trim());
-      setConnectedUser(info.login);
-
-      // Pull latest live JSON files from GitHub so edits never overwrite newer commits
-      const [liveProjects, liveCerts] = await Promise.all([
-        fetchRepoJsonFile<ProjectItem[]>(tokenInput, 'src/data/projects.json', DEFAULT_REPO_CONFIG),
-        fetchRepoJsonFile<CertificateItem[]>(
-          tokenInput,
-          'src/data/certificates.json',
-          DEFAULT_REPO_CONFIG
-        ),
-      ]);
-      setProjects(liveProjects);
-      setCertificates(liveCerts);
-      setProjectsDirty(false);
-      setCertsDirty(false);
-      setStagedCertFiles({});
-      soundFx.playGoldSuccess();
-      onShowToast(`Connected as @${info.login} & synced latest live data!`);
+      await loadLiveRepoData(token);
+      onShowToast(`Welcome ${userLabel}! Live data synced from GitHub.`);
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Failed to connect to GitHub.');
+      setPublishError(err instanceof Error ? err.message : 'Could not sync latest data.');
     } finally {
       setIsConnecting(false);
     }
@@ -240,19 +293,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
     setIsConnecting(true);
     setPublishError(null);
     try {
-      const [liveProjects, liveCerts] = await Promise.all([
-        fetchRepoJsonFile<ProjectItem[]>(connectedToken, 'src/data/projects.json', DEFAULT_REPO_CONFIG),
-        fetchRepoJsonFile<CertificateItem[]>(
-          connectedToken,
-          'src/data/certificates.json',
-          DEFAULT_REPO_CONFIG
-        ),
-      ]);
-      setProjects(liveProjects);
-      setCertificates(liveCerts);
-      setProjectsDirty(false);
-      setCertsDirty(false);
-      setStagedCertFiles({});
+      await loadLiveRepoData(connectedToken);
       onShowToast('Synced latest projects & certificates from GitHub.');
     } catch (err) {
       setPublishError(err instanceof Error ? err.message : 'Sync failed.');
@@ -261,14 +302,21 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
     }
   };
 
-  const handleDisconnect = () => {
-    clearSavedToken();
+  const handleForgetDevice = () => {
+    if (
+      !window.confirm(
+        'Sign out and remove your saved login from this browser? You will need your GitHub token next time.'
+      )
+    ) {
+      return;
+    }
+    clearSavedVault();
     setConnectedToken('');
     setConnectedUser('');
-    setTokenInput('');
+    setAdminUsername('');
     setLastPublish(null);
     setPublishError(null);
-    onShowToast('Disconnected & cleared token from this browser.');
+    onShowToast('Signed out & cleared saved login from this browser.');
   };
 
   // ---- Project Handlers ----
@@ -629,6 +677,29 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
 
   const stagedCount = Object.keys(stagedCertFiles).length;
 
+  // Brief check while restoring an existing tab session
+  if (isRestoringSession) {
+    return (
+      <div className="relative z-10 min-h-screen flex items-center justify-center px-4">
+        <div className="inline-flex items-center gap-2.5 text-xs font-mono text-amber-400">
+          <RefreshCw className="w-4 h-4 animate-spin" />
+          <span>Verifying admin session...</span>
+        </div>
+      </div>
+    );
+  }
+
+  // Strictly block the entire studio behind the dedicated Admin Login Gate
+  if (!isConnected) {
+    return (
+      <AdminLoginGate
+        onAuthenticated={handleAuthenticated}
+        onReturnHome={onReturnHome}
+        onShowToast={onShowToast}
+      />
+    );
+  }
+
   return (
     <div className="relative z-10 min-h-screen px-4 sm:px-6 lg:px-8 py-8 sm:py-12 max-w-6xl mx-auto">
       {/* Top Bar */}
@@ -653,144 +724,37 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {isConnected ? (
-            <>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono bg-emerald-950/70 text-emerald-300 border border-emerald-500/35">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                @{connectedUser} • {DEFAULT_REPO_CONFIG.branch}
-              </span>
-              <button
-                onClick={handleSyncLatest}
-                disabled={isConnecting}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border border-slate-700 hover:border-amber-400/40 text-slate-300 hover:text-amber-300 bg-slate-900/60 transition-colors"
-                title="Pull latest data from GitHub"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isConnecting ? 'animate-spin' : ''}`} />
-                <span>Sync</span>
-              </button>
-              <button
-                onClick={handleDisconnect}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border border-rose-500/30 hover:bg-rose-500/10 text-rose-300 transition-colors"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Disconnect</span>
-              </button>
-            </>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono bg-amber-950/60 text-amber-300 border border-amber-500/30">
-              <Lock className="w-3.5 h-3.5" />
-              Draft Mode (Connect token to publish)
-            </span>
-          )}
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono bg-emerald-950/70 text-emerald-300 border border-emerald-500/35">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            {adminUsername || connectedUser} (@{connectedUser})
+          </span>
+          <button
+            onClick={handleSyncLatest}
+            disabled={isConnecting}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border border-slate-700 hover:border-amber-400/40 text-slate-300 hover:text-amber-300 bg-slate-900/60 transition-colors"
+            title="Pull latest data from GitHub"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isConnecting ? 'animate-spin' : ''}`} />
+            <span>Sync</span>
+          </button>
+          <button
+            onClick={handleLockSession}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border border-amber-500/35 hover:bg-amber-500/10 text-amber-300 transition-colors"
+            title="Lock studio (sign back in with your password)"
+          >
+            <Lock className="w-3.5 h-3.5" />
+            <span>Lock</span>
+          </button>
+          <button
+            onClick={handleForgetDevice}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border border-rose-500/30 hover:bg-rose-500/10 text-rose-300 transition-colors"
+            title="Sign out & erase saved login from this browser"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Forget Device</span>
+          </button>
         </div>
       </div>
-
-      {/* GitHub Connection Card (shown until connected) */}
-      {!isConnected && (
-        <div className="glass-card rounded-3xl p-5 sm:p-7 border border-amber-500/30 mb-8 shadow-[0_0_40px_rgba(255,184,0,0.08)]">
-          <div className="flex items-start gap-3 mb-4">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-400 shrink-0">
-              <KeyRound className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-100">
-                Connect Your GitHub Account to Publish Live
-              </h2>
-              <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-                Every save commits straight to{' '}
-                <code className="text-amber-300 font-mono">
-                  {DEFAULT_REPO_CONFIG.owner}/{DEFAULT_REPO_CONFIG.repo}
-                </code>{' '}
-                so Vercel automatically updates your live site. Your token stays{' '}
-                <strong className="text-slate-200">only inside your browser</strong>.
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <div className="lg:col-span-6 p-4 rounded-2xl bg-slate-900/70 border border-slate-800 text-xs text-slate-300 space-y-2">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-amber-400 font-semibold">
-                One-time 1-minute setup
-              </p>
-              <ol className="list-decimal list-inside space-y-1.5 leading-relaxed">
-                <li>
-                  Open{' '}
-                  <a
-                    href="https://github.com/settings/personal-access-tokens/new"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-amber-300 underline hover:text-yellow-200 inline-flex items-center gap-0.5"
-                  >
-                    GitHub Fine-Grained Tokens <ExternalLink className="w-3 h-3" />
-                  </a>
-                </li>
-                <li>
-                  Under <strong>Repository access</strong>, select <em>Only select repositories</em>{' '}
-                  → <code className="text-slate-100">{DEFAULT_REPO_CONFIG.repo}</code>
-                </li>
-                <li>
-                  Under <strong>Permissions → Repository → Contents</strong>, pick{' '}
-                  <strong className="text-emerald-300">Read and write</strong>, then generate &amp;
-                  paste below.
-                </li>
-              </ol>
-            </div>
-
-            <form onSubmit={handleConnect} className="lg:col-span-6 space-y-3">
-              <label
-                htmlFor="admin-gh-token"
-                className="block text-xs font-mono text-slate-300"
-              >
-                GitHub Personal Access Token
-              </label>
-              <div className="relative">
-                <input
-                  id="admin-gh-token"
-                  type={showToken ? 'text' : 'password'}
-                  value={tokenInput}
-                  onChange={(e) => setTokenInput(e.target.value)}
-                  placeholder="github_pat_..."
-                  autoComplete="off"
-                  className="w-full pl-4 pr-10 py-2.5 rounded-xl text-xs font-mono bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none text-slate-100 placeholder-slate-500"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowToken((s) => !s)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-amber-300"
-                  aria-label={showToken ? 'Hide token' : 'Show token'}
-                >
-                  {showToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-
-              {authError && (
-                <div className="flex items-start gap-2 p-2.5 rounded-xl bg-rose-950/50 border border-rose-500/40 text-xs text-rose-300">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{authError}</span>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={isConnecting || !tokenInput.trim()}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 shadow-[0_0_20px_rgba(255,184,0,0.25)] disabled:opacity-45 transition-all"
-              >
-                {isConnecting ? (
-                  <>
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Verifying &amp; Syncing...</span>
-                  </>
-                ) : (
-                  <>
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>Connect &amp; Sync Live Data</span>
-                  </>
-                )}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
 
       {/* Publish Success / Error Banners */}
       {lastPublish && (
