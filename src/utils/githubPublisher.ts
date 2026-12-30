@@ -158,6 +158,19 @@ export async function fetchRepoJsonFile<T>(
   return JSON.parse(jsonText) as T;
 }
 
+async function formatGithubWriteError(res: Response, action: string): Promise<string> {
+  const errText = await res.text().catch(() => '');
+  if (res.status === 403 && errText.includes('Resource not accessible by personal access token')) {
+    return (
+      `Permission denied while trying to ${action} (403). Your GitHub token does not have write access. ` +
+      `Go to GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens, ` +
+      `open your token, change Repository permissions → "Contents" to "Read and write", and click "Update token". ` +
+      `(No need to re-paste the token!)`
+    );
+  }
+  return `Failed to ${action} (${res.status}). ${errText}`;
+}
+
 /**
  * Commits 1 or more text/binary files atomically to GitHub using the Git Data API,
  * triggering a single clean Vercel deployment.
@@ -215,8 +228,7 @@ export async function commitFilesAtomically(
       }),
     });
     if (!blobRes.ok) {
-      const errText = await blobRes.text().catch(() => '');
-      throw new Error(`Failed to upload ${file.path} (${blobRes.status}). ${errText}`);
+      throw new Error(await formatGithubWriteError(blobRes, `upload ${file.path}`));
     }
     const blobData = (await blobRes.json()) as { sha: string };
     treeItems.push({
@@ -237,7 +249,7 @@ export async function commitFilesAtomically(
     }),
   });
   if (!treeRes.ok) {
-    throw new Error(`Failed to create Git tree (${treeRes.status}).`);
+    throw new Error(await formatGithubWriteError(treeRes, 'create Git tree'));
   }
   const treeData = (await treeRes.json()) as { sha: string };
 
@@ -252,7 +264,7 @@ export async function commitFilesAtomically(
     }),
   });
   if (!newCommitRes.ok) {
-    throw new Error(`Failed to create commit (${newCommitRes.status}).`);
+    throw new Error(await formatGithubWriteError(newCommitRes, 'create commit'));
   }
   const newCommitData = (await newCommitRes.json()) as { sha: string; html_url?: string };
 
@@ -269,9 +281,8 @@ export async function commitFilesAtomically(
     }
   );
   if (!updateRefRes.ok) {
-    const errText = await updateRefRes.text().catch(() => '');
     throw new Error(
-      `Failed to update branch "${config.branch}" (${updateRefRes.status}). Try syncing again. ${errText}`
+      await formatGithubWriteError(updateRefRes, `update branch "${config.branch}"`)
     );
   }
 
