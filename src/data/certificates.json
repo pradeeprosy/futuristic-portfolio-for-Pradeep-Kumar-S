@@ -1,5 +1,28 @@
 [
   {
+    "id": "getting-started-with-artificial-intelligence",
+    "title": "Getting Started with Artificial Intelligence",
+    "subtitle": "Introduction to Artificial Intelligence",
+    "category": "Technical & Courses",
+    "credentialType": "Certificate of Completion",
+    "issuer": "IBM SkillsBuild",
+    "recipientName": "Pradeep Kumar S",
+    "dateLabel": "Aug 2026",
+    "eventPeriod": "Aug 2026",
+    "credentialId": "b17e2f49-75a9-4207-9e44-9a9b08aa4a7a",
+    "description": "Successfully completed the IBM SkillsBuild learning program, Getting Started with Artificial Intelligence, gaining foundational knowledge of Artificial Intelligence concepts and applications.",
+    "tags": [
+      "Artificial Intelligence",
+      "IBM",
+      "AI",
+      "Technology"
+    ],
+    "fileUrl": "/certificates/getting-started-with-artificial-intelligence.jpg",
+    "previewUrl": "/certificates/previews/getting-started-with-artificial-intelligence.jpg",
+    "fileType": "image",
+    "featured": true
+  },
+  {
     "id": "getting-started-with-cybersecurity",
     "title": "Getting Started with Cybersecurity",
     "subtitle": "Introduction to Cybersecurity",
