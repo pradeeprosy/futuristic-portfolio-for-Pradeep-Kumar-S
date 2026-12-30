@@ -1,5 +1,29 @@
 [
   {
+    "id": "getting-started-with-cybersecurity",
+    "title": "Getting Started with Cybersecurity",
+    "subtitle": "Introduction to Cybersecurity",
+    "category": "Technical & Courses",
+    "credentialType": "Certificate of Completion",
+    "issuer": "IBM SkillsBuild",
+    "recipientName": "Pradeep Kumar S",
+    "dateLabel": "Aug 2026",
+    "eventPeriod": "Aug 2026",
+    "credentialId": "85fb3419-968d-44f7-8bc8-d0aa033ca783",
+    "description": "Successfully completed the IBM SkillsBuild learning program, Getting Started with Cybersecurity, gaining foundational knowledge of cybersecurity concepts and digital security.",
+    "tags": [
+      "IBM",
+      "Cybersecurity",
+      "IBM SkillsBuild",
+      "Information Security",
+      "Technology"
+    ],
+    "fileUrl": "/certificates/getting-started-with-cybersecurity.jpg",
+    "previewUrl": "/certificates/getting-started-with-cybersecurity.jpg",
+    "fileType": "image",
+    "featured": true
+  },
+  {
     "id": "crai-quantum-ai-internship-2026",
     "title": "Quantum Technologies & AI in Weather Prediction",
     "subtitle": "International Virtual Internship",
